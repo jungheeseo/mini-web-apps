@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>공룡 사진 갤러리</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+    background: #0f1420; color: #e8edf7; min-height: 100vh; padding: 24px 16px 60px;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 24px; }
+  header h1 { font-size: 30px; margin-bottom: 6px; }
+  header p { color: #8b97b3; font-size: 14px; }
+
+  .searchbar { display: flex; gap: 10px; max-width: 560px; margin: 0 auto 18px; }
+  .searchbar input {
+    flex: 1; padding: 13px 16px; font-size: 15px; font-family: inherit; border-radius: 12px;
+    border: 1px solid #2a3450; background: #1a2338; color: #fff;
+  }
+  .searchbar input:focus { outline: 2px solid #4f8cff; border-color: transparent; }
+  .searchbar button {
+    padding: 0 22px; font-size: 15px; font-weight: 700; font-family: inherit; border: none;
+    border-radius: 12px; background: #4f8cff; color: #fff; cursor: pointer;
+  }
+  .searchbar button:active { transform: translateY(1px); }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 26px; }
+  .chip {
+    padding: 7px 15px; font-size: 13px; font-family: inherit; border-radius: 999px; cursor: pointer;
+    border: 1px solid #2a3450; color: #c3cde4; background: #1c2438;
+  }
+  .chip:hover { background: #263252; }
+  .chip.active { background: #4f8cff; border-color: #4f8cff; color: #fff; font-weight: 700; }
+
+  #status { text-align: center; color: #8b97b3; padding: 30px; font-size: 15px; }
+  .spinner {
+    display: inline-block; width: 22px; height: 22px; border: 3px solid #2a3450;
+    border-top-color: #4f8cff; border-radius: 50%; animation: spin 1s linear infinite; vertical-align: -5px; margin-right: 10px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .grid { columns: 4 240px; column-gap: 14px; }
+  .item {
+    break-inside: avoid; margin-bottom: 14px; border-radius: 12px; overflow: hidden;
+    background: #1a2338; cursor: zoom-in; position: relative; border: 1px solid #232d47;
+  }
+  .item img { width: 100%; display: block; transition: transform .3s; }
+  .item:hover img { transform: scale(1.04); }
+  .item .cap {
+    position: absolute; bottom: 0; left: 0; right: 0; padding: 22px 10px 8px;
+    background: linear-gradient(transparent, rgba(0,0,0,.85)); font-size: 11px; color: #cfd8ef;
+  }
+  .item .lic { color: #7fd18c; font-weight: 600; }
+
+  /* Lightbox */
+  #lb { position: fixed; inset: 0; background: rgba(5,8,14,.92); display: none; z-index: 50; padding: 24px; }
+  #lb.show { display: flex; flex-direction: column; }
+  #lb img { max-width: 100%; max-height: 74vh; margin: auto; display: block; object-fit: contain; border-radius: 8px; }
+  #lb .info { max-width: 800px; margin: 14px auto 0; text-align: center; color: #c3cde4; font-size: 13px; line-height: 1.7; }
+  #lb .info a { color: #6fa8ff; }
+  #lb .close { position: absolute; top: 16px; right: 22px; font-size: 34px; color: #fff; cursor: pointer; line-height: 1; }
+  footer { text-align: center; color: #5b678a; font-size: 12px; margin-top: 34px; line-height: 1.7; }
+  footer a { color: #6fa8ff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🦕 공룡 사진 갤러리</h1>
+    <p>위키미디어 공용의 자유 이용 사진 · 화석 · 골격 · 복원 모형</p>
+  </header>
+
+  <div class="searchbar">
+    <input type="text" id="q" placeholder="공룡 이름 검색 (예: Tyrannosaurus, Triceratops)">
+    <button id="go">검색</button>
+  </div>
+
+  <div class="presets" id="presets"></div>
+
+  <div id="status"></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div id="lb">
+  <span class="close" id="lbClose">&times;</span>
+  <img id="lbImg" alt="">
+  <div class="info" id="lbInfo"></div>
+</div>
+
+<footer>
+  이미지 출처: <a href="https://commons.wikimedia.org" target="_blank">Wikimedia Commons</a> ·
+  각 이미지의 라이선스와 저작자를 확인하고 이용하세요.<br>
+  ⚠️ 인터넷 연결이 필요합니다.
+</footer>
+
+<script>
+const PRESETS = [
+  { ko: "티라노사우루스", term: "Tyrannosaurus rex" },
+  { ko: "트리케라톱스", term: "Triceratops" },
+  { ko: "스테고사우루스", term: "Stegosaurus" },
+  { ko: "벨로키랍토르", term: "Velociraptor" },
+  { ko: "브라키오사우루스", term: "Brachiosaurus" },
+  { ko: "스피노사우루스", term: "Spinosaurus" },
+  { ko: "안킬로사우루스", term: "Ankylosaurus" },
+  { ko: "디플로도쿠스", term: "Diplodocus" },
+  { ko: "프테라노돈", term: "Pteranodon" },
+  { ko: "파라사우롤로푸스", term: "Parasaurolophus" },
+];
+
+const grid = document.getElementById("grid");
+const statusEl = document.getElementById("status");
+const presetsEl = document.getElementById("presets");
+const qInput = document.getElementById("q");
+
+function stripHtml(html) {
+  const t = document.createElement("div");
+  t.innerHTML = html || "";
+  return (t.textContent || "").trim();
+}
+
+async function search(term) {
+  grid.innerHTML = "";
+  statusEl.innerHTML = '<span class="spinner"></span>"' + term + '" 사진을 불러오는 중...';
+
+  const url = "https://commons.wikimedia.org/w/api.php?" + new URLSearchParams({
+    action: "query", format: "json", origin: "*",
+    generator: "search",
+    gsrsearch: term + " dinosaur",
+    gsrnamespace: "6",
+    gsrlimit: "40",
+    prop: "imageinfo",
+    iiprop: "url|extmetadata|mime",
+    iiurlwidth: "500"
+  });
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const pages = data.query && data.query.pages ? Object.values(data.query.pages) : [];
+
+    const items = pages
+      .map(p => p.imageinfo && p.imageinfo[0] ? { title: p.title, info: p.imageinfo[0], idx: p.index } : null)
+      .filter(Boolean)
+      .filter(x => /^image\/(jpeg|png|webp)/.test(x.info.mime || ""))
+      .sort((a, b) => a.idx - b.idx);
+
+    if (!items.length) {
+      statusEl.textContent = '"' + term + '"에 대한 사진을 찾지 못했어요. 다른 이름(영문 학명)으로 검색해 보세요.';
+      return;
+    }
+
+    statusEl.textContent = "";
+    items.forEach(x => grid.appendChild(makeCard(x)));
+  } catch (e) {
+    statusEl.textContent = "불러오기에 실패했어요: " + e.message + " (인터넷 연결을 확인해 주세요)";
+  }
+}
+
+function makeCard(x) {
+  const m = x.info.extmetadata || {};
+  const lic = m.LicenseShortName ? m.LicenseShortName.value : "라이선스 정보 없음";
+  const artist = m.Artist ? stripHtml(m.Artist.value) : "저작자 미상";
+  const name = x.title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "");
+
+  const div = document.createElement("div");
+  div.className = "item";
+  const img = document.createElement("img");
+  img.loading = "lazy";
+  img.src = x.info.thumburl || x.info.url;
+  img.alt = name;
+  const cap = document.createElement("div");
+  cap.className = "cap";
+  cap.innerHTML = '<span class="lic">' + escapeHtml(lic) + '</span> · ' + escapeHtml(truncate(artist, 40));
+  div.appendChild(img);
+  div.appendChild(cap);
+  div.onclick = () => openLightbox(x, name, lic, artist);
+  return div;
+}
+
+function truncate(s, n) { return s.length > n ? s.slice(0, n) + "…" : s; }
+function escapeHtml(s) { return String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+
+const lb = document.getElementById("lb");
+const lbImg = document.getElementById("lbImg");
+const lbInfo = document.getElementById("lbInfo");
+function openLightbox(x, name, lic, artist) {
+  lbImg.src = x.info.url; // 원본
+  const filePage = "https://commons.wikimedia.org/wiki/" + encodeURIComponent(x.title);
+  lbInfo.innerHTML =
+    "<b>" + escapeHtml(name) + "</b><br>" +
+    "저작자: " + escapeHtml(artist) + " · 라이선스: " + escapeHtml(lic) + "<br>" +
+    '<a href="' + filePage + '" target="_blank">원본 파일 페이지 열기 ↗</a>';
+  lb.classList.add("show");
+}
+document.getElementById("lbClose").onclick = () => lb.classList.remove("show");
+lb.onclick = (e) => { if (e.target === lb) lb.classList.remove("show"); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("show"); });
+
+// presets
+PRESETS.forEach((p, i) => {
+  const c = document.createElement("button");
+  c.className = "chip" + (i === 0 ? " active" : "");
+  c.textContent = p.ko;
+  c.onclick = () => {
+    document.querySelectorAll(".chip").forEach(e => e.classList.remove("active"));
+    c.classList.add("active");
+    qInput.value = p.term;
+    search(p.term);
+  };
+  presetsEl.appendChild(c);
+});
+
+function doSearch() {
+  const t = qInput.value.trim();
+  if (t) {
+    document.querySelectorAll(".chip").forEach(e => e.classList.remove("active"));
+    search(t);
+  }
+}
+document.getElementById("go").onclick = doSearch;
+qInput.addEventListener("keydown", (e) => { if (e.key === "Enter") doSearch(); });
+
+// 초기 로드
+qInput.value = PRESETS[0].term;
+search(PRESETS[0].term);
+</script>
+</body>
+</html>

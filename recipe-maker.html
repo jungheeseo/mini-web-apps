@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>재료로 만드는 레시피</title>
+<style>
+  :root {
+    --bg: #fdf6ec; --card: #ffffff; --accent: #e8622c; --accent-dark: #c94d1c;
+    --text: #2d2a26; --muted: #8a8178; --border: #ece2d3; --tag: #fbe9dd;
+    --good: #2e9e5b; --ok: #e0a020;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+    background: var(--bg); color: var(--text); margin: 0; padding: 24px 16px 60px; line-height: 1.6;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { font-size: 28px; margin: 0 0 6px; }
+  header p { color: var(--muted); margin: 0; font-size: 15px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 22px; box-shadow: 0 4px 20px rgba(0,0,0,0.04); margin-bottom: 20px;
+  }
+  label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+  .hint { color: var(--muted); font-weight: 400; }
+  textarea, select {
+    width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px;
+    font-size: 15px; font-family: inherit; background: #fffdfa; color: var(--text);
+  }
+  textarea:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  textarea { resize: vertical; min-height: 70px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+  .row > div { flex: 1; min-width: 140px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .tag {
+    background: var(--tag); color: var(--accent-dark); border-radius: 999px; padding: 5px 12px;
+    font-size: 13px; cursor: pointer; border: none; font-family: inherit;
+  }
+  .tag:hover { background: #f8d9c6; }
+  button.primary {
+    width: 100%; margin-top: 18px; padding: 14px; background: var(--accent); color: #fff;
+    border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; transition: background .15s;
+  }
+  button.primary:hover { background: var(--accent-dark); }
+  .result-head { font-size: 15px; color: var(--muted); margin: 0 0 8px; }
+  .recipe { cursor: pointer; }
+  .recipe h2 { font-size: 22px; margin: 0 0 4px; }
+  .match-bar { height: 8px; background: var(--tag); border-radius: 999px; overflow: hidden; margin: 6px 0 10px; }
+  .match-fill { height: 100%; background: var(--good); border-radius: 999px; }
+  .badge { display:inline-block; font-size:12px; font-weight:700; padding:2px 9px; border-radius:999px; margin-left:8px; vertical-align:2px; }
+  .meta { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; }
+  .chip.have { background: #e4f4ea; color: var(--good); }
+  .chip.need { background: #fdecea; color: #c0392b; }
+  .detail { display: none; margin-top: 14px; border-top: 1px dashed var(--border); padding-top: 14px; }
+  .detail h3 { border-bottom: 2px solid var(--tag); padding-bottom: 6px; margin: 18px 0 8px; font-size: 15px; }
+  .detail ol { padding-left: 20px; margin: 0; }
+  .detail ol li { margin-bottom: 8px; }
+  .tip { background: var(--tag); border-radius: 10px; padding: 12px; font-size: 14px; margin-top: 14px; }
+  .expand-hint { color: var(--accent); font-size: 13px; font-weight: 600; margin-top: 4px; }
+  .empty { color: var(--muted); text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🍳 재료로 만드는 레시피</h1>
+    <p>냉장고에 있는 재료를 알려주세요. 잘 어울리는 요리를 찾아드릴게요. (설치·인터넷 불필요)</p>
+  </header>
+
+  <div class="card">
+    <label for="ingredients">가지고 있는 재료 <span class="hint">(쉼표로 구분)</span></label>
+    <textarea id="ingredients" placeholder="예: 계란, 양파, 밥, 김치, 대파"></textarea>
+    <div class="tags" id="quickTags"></div>
+
+    <div class="row">
+      <div>
+        <label for="cuisine">요리 종류</label>
+        <select id="cuisine">
+          <option value="">전체</option>
+          <option value="한식">한식</option>
+          <option value="양식">양식</option>
+          <option value="중식">중식</option>
+          <option value="일식">일식</option>
+          <option value="분식">분식</option>
+        </select>
+      </div>
+      <div>
+        <label for="maxtime">최대 조리 시간</label>
+        <select id="maxtime">
+          <option value="999">상관없음</option>
+          <option value="15">15분 이내</option>
+          <option value="30">30분 이내</option>
+          <option value="60">1시간 이내</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="primary" id="makeBtn">레시피 찾기</button>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// ---- 레시피 데이터 ----
+// main: 핵심 재료(매칭 점수에 사용), season: 기본 양념(없어도 있다고 가정)
+const RECIPES = [
+  {
+    title: "김치볶음밥", cuisine: "한식", time: 15, difficulty: "아주 쉬움", servings: "1인분",
+    main: ["밥", "김치", "대파", "계란"],
+    season: ["식용유", "간장", "설탕", "참기름", "김"],
+    steps: [
+      "팬에 식용유를 두르고 잘게 썬 대파를 넣어 향을 냅니다.",
+      "잘게 썬 김치를 넣고 2~3분 볶다가 설탕 약간, 간장 한 스푼을 넣습니다.",
+      "밥을 넣고 김치와 잘 섞이도록 볶습니다.",
+      "참기름을 두르고 불을 끕니다. 계란 후라이를 올리면 완성입니다."
+    ],
+    tip: "김치가 익을수록 맛이 깊어져요. 신 김치일수록 볶음밥에 좋습니다."
+  },
+  {
+    title: "계란말이", cuisine: "한식", time: 15, difficulty: "보통", servings: "2인분",
+    main: ["계란", "당근", "대파"],
+    season: ["소금", "식용유", "물"],
+    steps: [
+      "계란을 풀고 소금 약간, 물 한 스푼을 넣어 잘 섞습니다.",
+      "당근과 대파를 아주 잘게 다져 계란물에 넣습니다.",
+      "약불로 달군 팬에 기름을 얇게 두르고 계란물을 절반 붓습니다.",
+      "가장자리가 익으면 한쪽으로 말고, 남은 계란물을 부어 이어 말아줍니다.",
+      "한 김 식힌 뒤 먹기 좋게 썹니다."
+    ],
+    tip: "약불에서 천천히 부쳐야 안 타고 예쁘게 말립니다."
+  },
+  {
+    title: "된장찌개", cuisine: "한식", time: 25, difficulty: "보통", servings: "2인분",
+    main: ["두부", "감자", "양파", "대파", "애호박"],
+    season: ["된장", "고춧가루", "마늘", "물"],
+    steps: [
+      "냄비에 물 2컵을 붓고 된장 2스푼을 풀어줍니다.",
+      "깍둑 썬 감자와 양파를 넣고 끓입니다.",
+      "감자가 반쯤 익으면 애호박, 두부를 넣습니다.",
+      "다진 마늘과 고춧가루를 넣고 5분 더 끓입니다.",
+      "마지막에 대파를 넣고 불을 끕니다."
+    ],
+    tip: "두부는 나중에 넣어야 부서지지 않아요."
+  },
+  {
+    title: "감자채볶음", cuisine: "한식", time: 15, difficulty: "아주 쉬움", servings: "2인분",
+    main: ["감자", "양파", "당근"],
+    season: ["소금", "식용유", "후추"],
+    steps: [
+      "감자는 채 썰어 찬물에 5분간 담가 전분을 뺍니다.",
+      "물기를 뺀 감자를 기름 두른 팬에 볶습니다.",
+      "양파와 당근 채를 넣고 함께 볶습니다.",
+      "소금, 후추로 간을 하고 감자가 투명해지면 완성입니다."
+    ],
+    tip: "물에 담갔다 볶으면 서로 안 들러붙고 아삭해요."
+  },
+  {
+    title: "제육볶음", cuisine: "한식", time: 25, difficulty: "보통", servings: "2인분",
+    main: ["돼지고기", "양파", "대파", "당근"],
+    season: ["고추장", "고춧가루", "간장", "설탕", "마늘", "식용유"],
+    steps: [
+      "고추장 2, 고춧가루 1, 간장 1, 설탕 1, 다진 마늘 1스푼으로 양념을 만듭니다.",
+      "돼지고기에 양념을 넣고 15분 재웁니다.",
+      "기름 두른 팬에 양파, 당근을 넣고 볶다가 고기를 넣습니다.",
+      "고기가 익으면 대파를 넣고 살짝 더 볶아 완성합니다."
+    ],
+    tip: "센 불에서 빠르게 볶아야 고기가 질기지 않아요."
+  },
+  {
+    title: "닭볶음탕", cuisine: "한식", time: 40, difficulty: "보통", servings: "3인분",
+    main: ["닭고기", "감자", "당근", "양파", "대파"],
+    season: ["고추장", "고춧가루", "간장", "설탕", "마늘", "물"],
+    steps: [
+      "닭고기를 끓는 물에 살짝 데쳐 기름기를 뺍니다.",
+      "고추장 2, 고춧가루 2, 간장 3, 설탕 1스푼과 물 2컵으로 양념장을 만듭니다.",
+      "냄비에 닭과 양념, 감자, 당근을 넣고 끓입니다.",
+      "감자가 익을 때까지 20분간 조리합니다.",
+      "양파와 대파를 넣고 5분 더 끓여 완성합니다."
+    ],
+    tip: "국물을 졸이면 더 진한 양념맛이 나요."
+  },
+  {
+    title: "토마토 계란볶음", cuisine: "중식", time: 15, difficulty: "아주 쉬움", servings: "2인분",
+    main: ["토마토", "계란", "대파"],
+    season: ["소금", "설탕", "식용유"],
+    steps: [
+      "계란을 풀어 소금 약간 넣고 기름 두른 팬에 반쯤 익힌 뒤 꺼냅니다.",
+      "같은 팬에 토마토를 넣고 볶다가 설탕 약간을 넣습니다.",
+      "토마토가 물러지면 계란을 다시 넣고 섞습니다.",
+      "대파를 넣고 소금으로 간해 완성합니다."
+    ],
+    tip: "설탕을 조금 넣으면 토마토 신맛이 부드러워져요."
+  },
+  {
+    title: "볶음우동", cuisine: "일식", time: 15, difficulty: "아주 쉬움", servings: "1인분",
+    main: ["우동면", "양파", "당근", "양배추", "대파"],
+    season: ["간장", "굴소스", "식용유"],
+    steps: [
+      "우동면을 뜨거운 물에 살짝 데쳐 풀어줍니다.",
+      "기름 두른 팬에 양파, 당근, 양배추를 볶습니다.",
+      "우동면을 넣고 간장 1스푼, 굴소스 1스푼을 넣어 볶습니다.",
+      "대파를 넣고 살짝 더 볶아 완성합니다."
+    ],
+    tip: "채소는 채 썰면 면과 잘 어우러져요."
+  },
+  {
+    title: "야채 볶음밥", cuisine: "중식", time: 15, difficulty: "아주 쉬움", servings: "1인분",
+    main: ["밥", "계란", "당근", "양파", "대파"],
+    season: ["간장", "소금", "식용유", "후추"],
+    steps: [
+      "당근, 양파를 잘게 다집니다.",
+      "기름 두른 팬에 계란을 스크램블한 뒤 채소를 넣고 볶습니다.",
+      "밥을 넣고 간장 1스푼을 둘러 고슬하게 볶습니다.",
+      "소금, 후추로 간하고 대파를 넣어 마무리합니다."
+    ],
+    tip: "찬밥으로 하면 더 고슬고슬해요."
+  },
+  {
+    title: "치즈 오믈렛", cuisine: "양식", time: 15, difficulty: "보통", servings: "1인분",
+    main: ["계란", "치즈", "양파"],
+    season: ["소금", "후추", "버터", "우유"],
+    steps: [
+      "계란 3개에 우유 1스푼, 소금, 후추를 넣고 풉니다.",
+      "다진 양파를 버터에 살짝 볶습니다.",
+      "계란물을 붓고 약불로 익히다 반쯤 익으면 치즈를 올립니다.",
+      "한쪽으로 반 접어 완성합니다."
+    ],
+    tip: "약불에서 부드럽게 익혀야 촉촉해요."
+  },
+  {
+    title: "감자 크림수프", cuisine: "양식", time: 30, difficulty: "보통", servings: "2인분",
+    main: ["감자", "양파", "우유"],
+    season: ["버터", "소금", "후추"],
+    steps: [
+      "감자와 양파를 얇게 썰어 버터에 볶습니다.",
+      "물을 자작하게 붓고 감자가 푹 익을 때까지 끓입니다.",
+      "믹서에 갈거나 으깨어 곱게 만듭니다.",
+      "우유를 넣고 데운 뒤 소금, 후추로 간합니다."
+    ],
+    tip: "우유는 끓기 직전까지만 데워야 안 분리돼요."
+  },
+  {
+    title: "떡볶이", cuisine: "분식", time: 20, difficulty: "아주 쉬움", servings: "2인분",
+    main: ["떡", "어묵", "대파", "양배추"],
+    season: ["고추장", "고춧가루", "설탕", "간장", "물"],
+    steps: [
+      "물 2컵에 고추장 2, 고춧가루 1, 설탕 2, 간장 1스푼을 풀어 끓입니다.",
+      "떡과 어묵을 넣고 끓입니다.",
+      "양배추를 넣고 국물이 걸쭉해질 때까지 졸입니다.",
+      "대파를 넣고 불을 끕니다."
+    ],
+    tip: "떡이 딱딱하면 물에 미리 불려두세요."
+  },
+  {
+    title: "라면 계란탕", cuisine: "분식", time: 10, difficulty: "아주 쉬움", servings: "1인분",
+    main: ["라면", "계란", "대파"],
+    season: ["물"],
+    steps: [
+      "물 550ml를 끓입니다.",
+      "면과 스프를 넣고 3분간 끓입니다.",
+      "대파를 넣고 계란을 풀어 넣습니다.",
+      "30초 더 끓여 완성합니다."
+    ],
+    tip: "계란을 넣고 젓지 않으면 몽글한 계란탕이 돼요."
+  },
+  {
+    title: "두부조림", cuisine: "한식", time: 20, difficulty: "아주 쉬움", servings: "2인분",
+    main: ["두부", "대파", "양파"],
+    season: ["간장", "고춧가루", "마늘", "설탕", "식용유", "물"],
+    steps: [
+      "두부를 도톰하게 썰어 기름에 노릇하게 지집니다.",
+      "간장 3, 고춧가루 1, 설탕 1, 다진 마늘 1스푼과 물 반 컵으로 양념을 만듭니다.",
+      "두부 위에 양념을 붓고 양파, 대파를 올려 조립니다.",
+      "국물이 자작해질 때까지 조려 완성합니다."
+    ],
+    tip: "두부를 미리 구우면 조릴 때 안 부서져요."
+  },
+  {
+    title: "채소된장국", cuisine: "한식", time: 20, difficulty: "아주 쉬움", servings: "2인분",
+    main: ["애호박", "양파", "두부", "대파"],
+    season: ["된장", "마늘", "물"],
+    steps: [
+      "물 3컵에 된장 2스푼을 풉니다.",
+      "양파와 애호박을 넣고 끓입니다.",
+      "두부와 다진 마늘을 넣습니다.",
+      "대파를 넣고 한소끔 끓여 완성합니다."
+    ],
+    tip: "멸치육수를 쓰면 훨씬 깊은 맛이 나요."
+  }
+];
+
+// ---- 재료 정규화 (동의어 처리) ----
+const ALIAS = {
+  "달걀": "계란", "에그": "계란", "파": "대파", "쪽파": "대파", "돼지": "돼지고기",
+  "삼겹살": "돼지고기", "닭": "닭고기", "닭가슴살": "닭고기", "닭다리": "닭고기",
+  "면": "라면", "라멘": "라면", "호박": "애호박", "치즈": "치즈", "슬라이스치즈": "치즈",
+  "떡볶이떡": "떡", "가래떡": "떡", "우동": "우동면", "밥": "밥", "쌀밥": "밥", "공기밥": "밥"
+};
+function normalize(x) {
+  x = x.trim();
+  return ALIAS[x] || x;
+}
+
+// ---- 빠른 재료 태그 ----
+const common = ["계란", "양파", "대파", "마늘", "밥", "김치", "두부", "감자", "당근", "애호박", "돼지고기", "닭고기", "토마토", "치즈"];
+const tagBox = $("quickTags");
+common.forEach(item => {
+  const b = document.createElement("button");
+  b.className = "tag"; b.textContent = "+ " + item;
+  b.onclick = () => {
+    const cur = $("ingredients").value.trim();
+    const list = cur ? cur.split(",").map(s => s.trim()).filter(Boolean) : [];
+    if (!list.includes(item)) list.push(item);
+    $("ingredients").value = list.join(", ");
+  };
+  tagBox.appendChild(b);
+});
+
+function esc(s) {
+  return String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+}
+
+function search() {
+  const raw = $("ingredients").value.trim();
+  const cuisine = $("cuisine").value;
+  const maxtime = parseInt($("maxtime").value, 10);
+  const box = $("results");
+
+  if (!raw) { box.innerHTML = '<div class="card empty">재료를 하나 이상 입력해 주세요.</div>'; return; }
+
+  const have = new Set(raw.split(",").map(s => normalize(s)).filter(Boolean));
+
+  const scored = RECIPES
+    .filter(r => !cuisine || r.cuisine === cuisine)
+    .filter(r => r.time <= maxtime)
+    .map(r => {
+      const matched = r.main.filter(m => have.has(m));
+      const missing = r.main.filter(m => !have.has(m));
+      const ratio = matched.length / r.main.length;
+      return { r, matched, missing, ratio, count: matched.length };
+    })
+    .filter(x => x.count > 0)
+    .sort((a, b) => b.ratio - a.ratio || b.count - a.count || a.r.time - b.r.time);
+
+  if (!scored.length) {
+    box.innerHTML = '<div class="card empty">입력한 재료로 만들 수 있는 요리를 찾지 못했어요.<br>재료를 더 추가하거나 필터를 "전체 / 상관없음"으로 바꿔보세요.</div>';
+    return;
+  }
+
+  const head = '<p class="result-head"><b>' + scored.length + '개</b>의 요리를 찾았어요. (매칭도 순)</p>';
+  box.innerHTML = head + scored.slice(0, 8).map((x, i) => card(x, i)).join("");
+}
+
+function card(x, i) {
+  const r = x.r;
+  const pct = Math.round(x.ratio * 100);
+  let badge, color;
+  if (x.ratio >= 0.99) { badge = "재료 완비"; color = "var(--good)"; }
+  else if (x.ratio >= 0.6) { badge = "거의 있음"; color = "var(--good)"; }
+  else { badge = "일부 필요"; color = "var(--ok)"; }
+
+  const haveChips = x.matched.map(m => '<span class="chip have">✓ ' + esc(m) + '</span>').join("");
+  const needChips = x.missing.map(m => '<span class="chip need">＋ ' + esc(m) + '</span>').join("");
+  const steps = r.steps.map(s => "<li>" + esc(s) + "</li>").join("");
+
+  return `
+  <div class="card recipe" onclick="toggle(${i})">
+    <h2>${esc(r.title)}<span class="badge" style="background:${color};color:#fff;">${badge} ${pct}%</span></h2>
+    <div class="match-bar"><div class="match-fill" style="width:${pct}%;background:${color};"></div></div>
+    <div class="meta"><span>🍱 ${esc(r.cuisine)}</span><span>⏱ ${r.time}분</span><span>📊 ${esc(r.difficulty)}</span><span>🍽 ${esc(r.servings)}</span></div>
+    <div class="chips">${haveChips}${needChips}</div>
+    <div class="expand-hint" id="hint${i}">▸ 눌러서 조리법 보기</div>
+    <div class="detail" id="detail${i}">
+      <h3>👩‍🍳 만드는 법</h3>
+      <ol>${steps}</ol>
+      <h3>🧂 기본 양념 (냉장고에 있다고 가정)</h3>
+      <div class="chips">${r.season.map(s => '<span class="chip" style="background:var(--tag);color:var(--accent-dark);">' + esc(s) + '</span>').join("")}</div>
+      <div class="tip">💡 <b>팁:</b> ${esc(r.tip)}</div>
+    </div>
+  </div>`;
+}
+
+function toggle(i) {
+  const d = $("detail" + i), h = $("hint" + i);
+  if (d.style.display === "block") { d.style.display = "none"; h.textContent = "▸ 눌러서 조리법 보기"; }
+  else { d.style.display = "block"; h.textContent = "▾ 접기"; }
+}
+
+$("makeBtn").addEventListener("click", search);
+$("ingredients").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) search(); });
+</script>
+</body>
+</html>

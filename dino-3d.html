@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D 공룡</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+  #panel {
+    position: fixed; top: 16px; left: 16px; background: rgba(20,24,34,.78);
+    color: #fff; padding: 16px 18px; border-radius: 14px; backdrop-filter: blur(6px);
+    width: 250px; box-shadow: 0 8px 30px rgba(0,0,0,.35);
+  }
+  #panel h1 { font-size: 19px; margin-bottom: 4px; }
+  #panel .sub { font-size: 12px; color: #9fb0d0; margin-bottom: 14px; }
+  .grp { margin-bottom: 14px; }
+  .grp label { display: block; font-size: 13px; font-weight: 600; color: #c9d4ec; margin-bottom: 8px; }
+  .colors { display: flex; gap: 8px; flex-wrap: wrap; }
+  .swatch { width: 30px; height: 30px; border-radius: 8px; border: 2px solid rgba(255,255,255,.25); cursor: pointer; }
+  .swatch.active { border-color: #fff; transform: scale(1.12); }
+  .btnrow { display: flex; gap: 8px; }
+  .btn {
+    flex: 1; padding: 9px; font-size: 13px; font-weight: 700; font-family: inherit;
+    background: #3b82f6; color: #fff; border: none; border-radius: 9px; cursor: pointer;
+  }
+  .btn.sec { background: rgba(255,255,255,.12); }
+  .btn:active { transform: translateY(1px); }
+  input[type=range] { width: 100%; accent-color: #3b82f6; }
+  #hint { position: fixed; bottom: 14px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.5); font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="panel">
+  <h1>🦖 3D 공룡</h1>
+  <div class="sub">마우스로 드래그해서 돌려보세요</div>
+
+  <div class="grp">
+    <label>피부 색상</label>
+    <div class="colors" id="colors"></div>
+  </div>
+
+  <div class="grp">
+    <label>회전 속도 <span id="speedVal">보통</span></label>
+    <input type="range" id="speed" min="0" max="6" value="2" step="0.5">
+  </div>
+
+  <div class="grp">
+    <div class="btnrow">
+      <button class="btn" id="toggleRot">자동회전 끄기</button>
+      <button class="btn sec" id="reset">시점 초기화</button>
+    </div>
+  </div>
+</div>
+
+<div id="hint">드래그: 회전 · 휠: 확대/축소 · 우클릭 드래그: 이동</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const app = document.getElementById('app');
+
+// ---- Scene ----
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x141b2e);
+scene.fog = new THREE.Fog(0x141b2e, 18, 40);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(7, 4.5, 9);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 2.2, 0);
+controls.autoRotate = true;
+controls.autoRotateSpeed = 2;
+controls.minDistance = 5;
+controls.maxDistance = 24;
+controls.maxPolarAngle = Math.PI / 1.9;
+
+// ---- Lights ----
+scene.add(new THREE.HemisphereLight(0xbcd4ff, 0x3a2f26, 0.7));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+sun.position.set(6, 12, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -12; sun.shadow.camera.right = 12;
+sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x88aaff, 0.4);
+fill.position.set(-8, 5, -6);
+scene.add(fill);
+
+// ---- Ground ----
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(16, 64),
+  new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+const grid = new THREE.GridHelper(32, 32, 0x3a4d3c, 0x2a3a2c);
+grid.position.y = 0.01;
+scene.add(grid);
+
+// ---- Materials ----
+const skinMat  = new THREE.MeshStandardMaterial({ color: 0x4caf50, roughness: 0.75, metalness: 0.05 });
+const bellyMat = new THREE.MeshStandardMaterial({ color: 0x9ccc65, roughness: 0.8 });
+const spotMat  = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.8 });
+const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.5 });
+const blackMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4 });
+const clawMat  = new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.5 });
+
+// ---- Dino ----
+const dino = new THREE.Group();
+scene.add(dino);
+
+function box(w, h, d, x, y, z, mat = skinMat, rot = {}) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(g, mat);
+  m.position.set(x, y, z);
+  if (rot.x) m.rotation.x = rot.x;
+  if (rot.y) m.rotation.y = rot.y;
+  if (rot.z) m.rotation.z = rot.z;
+  m.castShadow = true; m.receiveShadow = true;
+  dino.add(m);
+  return m;
+}
+function cone(r, h, x, y, z, mat, rot = {}) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 12), mat);
+  m.position.set(x, y, z);
+  if (rot.x) m.rotation.x = rot.x;
+  if (rot.z) m.rotation.z = rot.z;
+  m.castShadow = true;
+  dino.add(m);
+  return m;
+}
+function sphere(r, x, y, z, mat) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 16), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  dino.add(m);
+  return m;
+}
+
+// 몸통 (앞이 +x 방향)
+box(2.6, 1.5, 1.5, 0, 2.5, 0);                 // 토르소
+box(2.2, 0.7, 1.35, 0.1, 1.95, 0, bellyMat);   // 배
+box(1.0, 1.0, 1.2, 1.5, 3.05, 0, skinMat, {z: -0.5});  // 목
+
+// 등 돌기(스파이크)
+for (let i = 0; i < 5; i++) {
+  cone(0.22, 0.55, -1.0 + i * 0.55, 3.35 - Math.abs(i - 2) * 0.06, 0, spotMat);
+}
+// 등 무늬 점
+sphere(0.18, 0.3, 3.2, 0.4, spotMat);
+sphere(0.15, -0.4, 3.05, -0.3, spotMat);
+sphere(0.16, 0.8, 3.0, 0.35, spotMat);
+
+// 머리
+box(1.7, 1.05, 1.0, 2.55, 3.5, 0);             // 두상
+box(1.2, 0.5, 0.85, 3.15, 3.15, 0);            // 주둥이(위턱)
+box(1.15, 0.35, 0.8, 3.15, 2.78, 0, bellyMat); // 아래턱
+// 콧구멍
+sphere(0.07, 3.72, 3.35, 0.24, blackMat);
+sphere(0.07, 3.72, 3.35, -0.24, blackMat);
+// 눈
+sphere(0.2, 2.75, 3.75, 0.46, whiteMat);
+sphere(0.2, 2.75, 3.75, -0.46, whiteMat);
+sphere(0.1, 2.85, 3.78, 0.52, blackMat);
+sphere(0.1, 2.85, 3.78, -0.52, blackMat);
+// 눈썹 능선
+box(0.5, 0.18, 0.3, 2.75, 3.98, 0.42, spotMat);
+box(0.5, 0.18, 0.3, 2.75, 3.98, -0.42, spotMat);
+// 이빨
+for (let i = 0; i < 4; i++) {
+  const px = 2.9 + i * 0.28;
+  cone(0.07, 0.28, px, 2.95, 0.34, whiteMat, {x: Math.PI});
+  cone(0.07, 0.28, px, 2.95, -0.34, whiteMat, {x: Math.PI});
+}
+
+// 앞다리(짧은 팔)
+box(0.28, 0.7, 0.28, 1.35, 2.15, 0.72, skinMat, {z: 0.35});
+box(0.28, 0.7, 0.28, 1.35, 2.15, -0.72, skinMat, {z: 0.35});
+cone(0.1, 0.25, 1.6, 1.75, 0.72, clawMat, {x: Math.PI * 0.6});
+cone(0.1, 0.25, 1.6, 1.75, -0.72, clawMat, {x: Math.PI * 0.6});
+
+// 뒷다리
+function leg(z) {
+  box(0.9, 1.3, 0.9, 0.05, 1.55, z);            // 허벅지
+  box(0.55, 1.2, 0.55, 0.4, 0.75, z);           // 정강이
+  box(1.3, 0.35, 0.75, 0.75, 0.18, z);          // 발
+  // 발톱
+  for (let i = -1; i <= 1; i++)
+    cone(0.09, 0.3, 1.35, 0.15, z + i * 0.22, clawMat, {x: Math.PI / 2, z: -Math.PI / 2});
+}
+leg(0.62);
+leg(-0.62);
+
+// 꼬리 (뒤로 갈수록 가늘어짐)
+const tailSeg = [
+  [1.1, 1.1, -1.6, 2.5],
+  [0.9, 0.9, -2.35, 2.35],
+  [0.7, 0.7, -3.0, 2.2],
+  [0.5, 0.5, -3.55, 2.05],
+  [0.32, 0.32, -4.0, 1.95],
+];
+tailSeg.forEach(([h, d, x, y]) => box(0.9, h, d, x, y, 0));
+
+// 중심 맞추기(발이 바닥에 닿게)
+const bbox = new THREE.Box3().setFromObject(dino);
+dino.position.y -= bbox.min.y;
+
+// ---- UI ----
+const palette = [
+  { name: '초록', hex: 0x4caf50, belly: 0x9ccc65, spot: 0x2e7d32 },
+  { name: '주황', hex: 0xef6c00, belly: 0xffb74d, spot: 0xbf360c },
+  { name: '파랑', hex: 0x3f7fd6, belly: 0x90caf9, spot: 0x1a4d8f },
+  { name: '보라', hex: 0x8e5bd0, belly: 0xd0a9f0, spot: 0x5e35b1 },
+  { name: '회색', hex: 0x8a95a5, belly: 0xcfd8dc, spot: 0x546e7a },
+  { name: '빨강', hex: 0xd84a4a, belly: 0xffab91, spot: 0x9c2a2a },
+];
+const colorsBox = document.getElementById('colors');
+palette.forEach((p, i) => {
+  const s = document.createElement('div');
+  s.className = 'swatch' + (i === 0 ? ' active' : '');
+  s.style.background = '#' + p.hex.toString(16).padStart(6, '0');
+  s.onclick = () => {
+    document.querySelectorAll('.swatch').forEach(e => e.classList.remove('active'));
+    s.classList.add('active');
+    skinMat.color.setHex(p.hex);
+    bellyMat.color.setHex(p.belly);
+    spotMat.color.setHex(p.spot);
+  };
+  colorsBox.appendChild(s);
+});
+
+const speedNames = ['정지', '느림', '보통', '', '빠름', '', '매우 빠름'];
+const speed = document.getElementById('speed');
+const speedVal = document.getElementById('speedVal');
+speed.oninput = () => {
+  const v = parseFloat(speed.value);
+  controls.autoRotateSpeed = v;
+  controls.autoRotate = v > 0 && rotOn;
+  speedVal.textContent = speedNames[Math.round(v)] || '';
+};
+
+let rotOn = true;
+const toggleBtn = document.getElementById('toggleRot');
+toggleBtn.onclick = () => {
+  rotOn = !rotOn;
+  controls.autoRotate = rotOn && parseFloat(speed.value) > 0;
+  toggleBtn.textContent = rotOn ? '자동회전 끄기' : '자동회전 켜기';
+};
+document.getElementById('reset').onclick = () => {
+  camera.position.set(7, 4.5, 9);
+  controls.target.set(0, 2.2, 0);
+};
+
+// ---- Loop ----
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>

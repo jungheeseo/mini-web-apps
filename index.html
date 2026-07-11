@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>미니 웹 앱 모음</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+    background: radial-gradient(circle at 20% 10%, #1b2440, #0d111c 70%);
+    color: #e8edf7; min-height: 100vh; padding: 40px 18px 70px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 40px; }
+  header h1 { font-size: 34px; margin-bottom: 8px; }
+  header p { color: #93a0c0; font-size: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  a.card {
+    display: block; text-decoration: none; color: inherit; background: #17203a;
+    border: 1px solid #26314f; border-radius: 18px; padding: 26px; transition: transform .15s, border-color .15s;
+  }
+  a.card:hover { transform: translateY(-4px); border-color: #4f8cff; }
+  .emoji { font-size: 46px; margin-bottom: 12px; }
+  .card h2 { font-size: 20px; margin-bottom: 6px; }
+  .card p { color: #9fb0d0; font-size: 14px; line-height: 1.6; }
+  .tag { display: inline-block; margin-top: 12px; font-size: 12px; color: #6fa8ff; font-weight: 700; }
+  footer { text-align: center; color: #5b678a; font-size: 13px; margin-top: 44px; line-height: 1.8; }
+  footer a { color: #6fa8ff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🧩 미니 웹 앱 모음</h1>
+    <p>Claude Code로 만든 작은 웹 앱들</p>
+  </header>
+
+  <div class="grid">
+    <a class="card" href="recipe-maker.html">
+      <div class="emoji">🍳</div>
+      <h2>재료로 만드는 레시피</h2>
+      <p>냉장고 재료를 입력하면 어울리는 요리를 찾아줍니다.</p>
+      <span class="tag">열기 →</span>
+    </a>
+
+    <a class="card" href="infinite-stairs.html">
+      <div class="emoji">🪜</div>
+      <h2>무한의 계단</h2>
+      <p>방향을 맞춰 끝없이 계단을 올라가는 반응속도 게임.</p>
+      <span class="tag">열기 →</span>
+    </a>
+
+    <a class="card" href="dino-3d.html">
+      <div class="emoji">🦖</div>
+      <h2>3D 공룡</h2>
+      <p>마우스로 돌려보는 입체 티라노사우루스. (인터넷 필요)</p>
+      <span class="tag">열기 →</span>
+    </a>
+
+    <a class="card" href="dino-gallery.html">
+      <div class="emoji">🦕</div>
+      <h2>공룡 사진 갤러리</h2>
+      <p>위키미디어 공용의 실제 공룡 사진 검색. (인터넷 필요)</p>
+      <span class="tag">열기 →</span>
+    </a>
+  </div>
+
+  <footer>
+    Claude Code로 제작 · 공룡 사진 출처: <a href="https://commons.wikimedia.org" target="_blank">Wikimedia Commons</a><br>
+    3D 렌더링: <a href="https://threejs.org" target="_blank">Three.js</a> (MIT License)
+  </footer>
+</div>
+</body>
+</html>
